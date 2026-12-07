@@ -101,6 +101,8 @@ table.ft td.n{text-align:right;white-space:nowrap}
 .hidden{display:none!important}
 @media (max-width:640px){.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%;margin-left:0;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}.tabs::-webkit-scrollbar{display:none}.tab{flex:none}header{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:8px}}
 .phonenote{position:relative;z-index:17;background:#fff8e1;border:1px solid #f1d58a;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:14px;line-height:1.55}
+.stale{background:#fff;border:1.5px solid #f1c27d;border-radius:12px;padding:12px 14px;margin:0 0 12px}.stale>b{color:#b45309;font-size:15px}
+.strow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid #f3e6cc}.strow .nm{font-weight:800}.strow .sp{flex:1}
 .phonenote .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .scbox{max-width:900px;margin:0 auto}
 .scdrop{border:2px dashed #b9c0d6;border-radius:14px;background:#fff;padding:26px 16px;text-align:center;cursor:pointer;display:block}
@@ -328,8 +330,9 @@ function show(p){
 /* ---------- 상담서 (입회 상담자료 양식) ---------- */
 const CHECKS = ['안내문 발송','수강 신청 링크 발송','레벨테스트 예약','학원사랑 등록','첫 수업 안내 문자'];
 const REQ = ['date','branch','name','school','grade','address','parentName','parentPhone','studentPhone','siblings','friends','study','scoreFinal','subjects','testEng','testMath','leaveReason','startDate','classAssign','shuttle','homeroom'];
-function blank(){ let lb=''; try{ lb=localStorage.getItem('ilpum_last_br')||''; }catch(e){} return {date:today(), branch:lb, method:'전화', status:'상담중', grade:'', subjects:[], specials:[], scoreMid:{}, scoreFinal:{}, checks:{}, books:{}, notes:{}, sibling:'없음', adjust:0}; }
-function newForm(o){ CUR = o ? JSON.parse(JSON.stringify(o)) : blank(); delete CUR.studentNo; ['subjects','specials'].forEach(k=>{ if(!Array.isArray(CUR[k])) CUR[k]=CUR[k]?String(CUR[k]).split(/,\s*/):[]; }); ['scoreMid','scoreFinal','checks','books','notes'].forEach(k=>{ if(typeof CUR[k]!=='object'||!CUR[k]) CUR[k]={}; }); DIRTY=false; renderForm(); }
+function blank(){ let lb=''; try{ lb=localStorage.getItem('ilpum_last_br')||''; }catch(e){} return {date:today(), branch:lb, method:'전화', status:'상담중', grade:'', subjects:[], specials:[], scoreMid:{}, scoreFinal:{}, scoreMock:{}, checks:{}, books:{}, notes:{}, sibling:'없음', adjust:0}; }
+function newForm(o){ CUR = o ? JSON.parse(JSON.stringify(o)) : blank(); delete CUR.studentNo; ['subjects','specials'].forEach(k=>{ if(!Array.isArray(CUR[k])) CUR[k]=CUR[k]?String(CUR[k]).split(/,\s*/):[]; }); ['scoreMid','scoreFinal','scoreMock','checks','books','notes'].forEach(k=>{ if(typeof CUR[k]!=='object'||!CUR[k]) CUR[k]={}; }); DIRTY=false; renderForm(); }
+function isMockG(g){ return /^(고[1-3]|예비고[23])$/.test(g||''); }
 function levelOf(g){ if(!g) return ''; if(/초/.test(g)) return '초등부'; if(/중/.test(g)) return '중등부'; if(/고1/.test(g)) return '고1'; if(/고2/.test(g)) return '고2'; if(/고3/.test(g)) return '고3'; return ''; }
 function feeLevel(){ return CUR.feeLevel || levelOf(CUR.grade); }
 const I = (k, ph, type) => '<input type="'+(type||'text')+'" data-k="'+k+'" value="'+esc(CUR[k]==null?'':CUR[k])+'" placeholder="'+esc(ph||'')+'"'+(type==='tel'?' inputmode="tel"':'')+'>';
@@ -357,7 +360,7 @@ function renderForm(){
    '<tr><th>부모님 휴대폰</th><td colspan="3">'+I('parentPhone','010-0000-0000','tel')+'</td></tr>'+
    '<tr><th>학생 휴대폰</th><td>'+I('studentPhone','010-0000-0000','tel')+'</td><th>학원 내 친구</th><td>'+I('friends','')+'</td></tr>'+
    '<tr><th>형제 관계</th><td colspan="3">'+I('siblings','예: 형 고2 (재원생)')+'</td></tr>'+
-   '<tr><th>학습 상태<small>과목별 진도, 자신 있는/없는 과목</small></th><td>'+T('study','예: 공통수학 1단원 (미래엔) / 수학·영어 학원 다니는 중')+'</td><th>내신 성적<small>중학교 점수 · 고등 등급</small></th><td class="sc"><table class="sct"><tr><th></th><th>영어</th><th>수학</th><th>국어</th><th>과학</th></tr><tr><th>중간</th>'+sc('scoreMid')+'</tr><tr><th>기말</th>'+sc('scoreFinal')+'</tr></table></td></tr>'+
+   '<tr><th>학습 상태<small>과목별 진도, 자신 있는/없는 과목</small></th><td>'+T('study','예: 공통수학 1단원 (미래엔) / 수학·영어 학원 다니는 중')+'</td><th>내신 성적<small>중학교 점수 · 고등 등급</small></th><td class="sc"><table class="sct"><tr><th></th><th>영어</th><th>수학</th><th>국어</th><th>과학</th></tr><tr><th>중간</th>'+sc('scoreMid')+'</tr><tr><th>기말</th>'+sc('scoreFinal')+'</tr>'+(isMockG(CUR.grade)||Object.values(CUR.scoreMock||{}).some(Boolean)?'<tr class="mockr"><th>모의<br>고사</th>'+sc('scoreMock')+'</tr><tr><td colspan="5" style="font-size:11.5px;color:#6b7385;text-align:left;padding:3px 6px">모의고사는 등급으로 · 과학 칸 = 탐구 · 회차 <input type="text" data-sc="scoreMock" data-s="회차" value="'+esc((CUR.scoreMock||{})['회차']||'')+'" placeholder="예: 11월 학평" style="width:120px;display:inline-block;padding:3px 6px;font-size:13px"></td></tr>':'')+'</tr></table></td></tr>'+
    '<tr><th>테스트 결과</th><td><div class="arrow"><span class="lb">영어</span>'+I('testEng','')+'<span class="lb">수학</span>'+I('testMath','')+'</div><div class="mini"><span>테스트 일정</span>'+I('testDate','예: 11/24(화) 5:00')+'</div></td><th>전 학원<br>퇴원 이유</th><td>'+T('leaveReason','있다면')+'</td></tr>'+
    '<tr><th>등원 예정일</th><td colspan="3"><div class="arrow">'+I('startDate','','date')+'<span class="lb">청강</span>'+I('trial','예: 월·화 전과목 청강')+'</div></td></tr>'+
    '<tr><th>반 배정</th><td colspan="3">'+I('classAssign','')+'</td></tr>'+
@@ -410,7 +413,7 @@ function applyImport(o){
   o = JSON.parse(JSON.stringify(o)); delete o.studentNo;
   if (o.name && CUR.name && o.name !== CUR.name) CUR = blank();
   if (!CUR.id && !CUR.name) CUR = Object.assign(blank(), {method:'', branch:''});
-  ['scoreMid','scoreFinal','checks','books','notes'].forEach(k=>{ if(o[k]&&typeof o[k]==='object'){ CUR[k]=Object.assign({},CUR[k]||{},o[k]); delete o[k]; } });
+  ['scoreMid','scoreFinal','scoreMock','checks','books','notes'].forEach(k=>{ if(o[k]&&typeof o[k]==='object'){ CUR[k]=Object.assign({},CUR[k]||{},o[k]); delete o[k]; } });
   if (o.photos) { CUR.photos=(CUR.photos||[]).concat(o.photos); delete o.photos; }
   Object.assign(CUR, o); if(!CUR.source) CUR.source='사진 판독';
   ['subjects','specials'].forEach(k=>{ if(CUR[k]&&!Array.isArray(CUR[k])) CUR[k]=String(CUR[k]).split(/,\s*/); });
@@ -515,6 +518,35 @@ function unsaved(){ return DIRTY || (!CUR.id && !!CUR.name); }
 $('btnNew').onclick = () => { if (unsaved() && !confirm('저장 안 한 내용이 있어요. 새로 작성할까요?')) return; newForm(); window.scrollTo(0,0); };
 
 /* ---------- 문자 ---------- */
+// 수강료 입금 계좌 (지점별)
+const ACCT = { '옥정관':'신한 110-608-165605(엄보현)', '고읍관':'' };
+// 학생 학년·지점·과목 → 시간표 글(월수금 : 영어 4시 ~ 5시 30분)
+function ttText(c){
+  const br=c.branch||'옥정관'; const P=TTD.filter(r=>r.period==='현재'&&r.branch===br);
+  const has=g=>P.some(r=>r.grade===g);
+  let g=c.grade||''; if(!has(g)){ const m=g.match(/^예비(초|중|고)(\d)$/); if(m){ const n=+m[2]-1; const t=n>=1?m[1]+n:(m[1]==='중'?'초6':m[1]==='고'?'중3':''); if(has(t)) g=t; } }
+  if(!has(g)) return { lines:[], miss:'시간표 탭에 '+br+' '+(c.grade||'학년 미정')+' 시간표가 없어요' };
+  const R=P.filter(r=>r.grade===g);
+  const subs=[]; (c.subjects||[]).forEach(s=>{ if(s==='국과'){subs.push('국어','과학');} else subs.push(SUBJ_NAME[s]||s); });
+  const sch=String(c.school||'').replace(/\s/g,'').slice(0,2);
+  const toMin=t=>{ const m=String(t).match(/(\d{1,2}):(\d{2})/); if(!m) return null; let h=+m[1]; if(h<12) h+=12; return h*60+(+m[2]); };
+  const fmt=v=>{ let h=Math.floor(v/60)%12||12, mi=v%60; return h+'시'+(mi?' '+mi+'분':''); };
+  const span=(r,di)=>{ const t=String(r.time||''); const fr=t.match(/금\s*(\d{1,2}:\d{2})\s*[–~-]\s*(\d{1,2}:\d{2})/); const base=t.replace(/·?\s*금.*$/,'').match(/(\d{1,2}:\d{2})\s*[–~-]\s*(\d{1,2}:\d{2})/); const p=(di===4&&fr)?[fr[1],fr[2]]:base?[base[1],base[2]]:null; return p?[toMin(p[0]),toMin(p[1])]:null; };
+  const DN='월화수목금'; const out=[];
+  const lv=(String(c.classAssign||'').toUpperCase().match(/\b(IP|S|H|R|B|J)\b|(IP|S|H|R|B|J)\s*반/)||[]).slice(1).find(Boolean)||''; const warn=[];
+  subs.forEach(sn=>{
+    const byDay={}, lvSeen={};
+    for(let di=0;di<5;di++){ let a=null,b=null; R.forEach(r=>{ const cell=String((r.cells||[])[di]||''); const segs=cell.split(/\s*·\s*/).filter(s=>s.indexOf(sn)>=0&&!/EPS/.test(s));
+        let ok=segs.filter(s=>{ const m=s.match(/^([가-힣]{2})\s+(국어|영어|수학|과학)/); return !m||!sch||m[1]===sch; }); if(lv) ok=ok.filter(s=>s.replace(/^[가-힣]{2}\s+/,'').indexOf(sn+lv)===0); ok.forEach(s=>{ const L=(s.replace(/^[가-힣]{2}\s+/,'').slice(sn.length).match(/^[A-Z]+/)||[''])[0]; (lvSeen[L]=lvSeen[L]||new Set()).add(di+'|'+r.label); });
+        if(!ok.length) return; const sp=span(r,di); if(!sp||sp[0]==null) return; a=a==null?sp[0]:Math.min(a,sp[0]); b=b==null?sp[1]:Math.max(b,sp[1]); });
+      if(a!=null) byDay[di]=a+'-'+b; }
+    const sig=Object.values(lvSeen).map(s=>[...s].sort().join(',')); if(!lv && sig.length>1 && new Set(sig).size>1) warn.push(sn);
+    const grp={}; Object.keys(byDay).forEach(di=>{ (grp[byDay[di]]=grp[byDay[di]]||[]).push(+di); });
+    Object.keys(grp).sort((x,y)=>Math.min(...grp[x])-Math.min(...grp[y])).forEach(k=>{ const [a,b]=k.split('-').map(Number); out.push({d:Math.min(...grp[k]), s:a, t:grp[k].map(i=>DN[i]).join('')+' : '+sn+' '+fmt(a)+' ~ '+fmt(b)}); });
+  });
+  out.sort((x,y)=>x.d-y.d||x.s-y.s);
+  return { lines: out.map(o=>o.t), miss: !out.length?'시간표 탭에서 '+subs.join('·')+' 수업을 못 찾았어요':warn.length?warn.join('·')+'는 반(IP·S 등)에 따라 시간이 달라서 넓게 잡았어요. 반 배정 칸에 반을 적으면 정확해져요':'' };
+}
 $('btnSms').onclick = () => {
   const n = CUR.name||'OO', br = CUR.branch||'옥정관';
   const fn = n.length>=3 && /^[가-힣]+$/.test(n) ? n.slice(1) : n;
@@ -541,10 +573,14 @@ $('btnSms').onclick = () => {
   const doc = DOCS && DOCS.files ? DOCS.files.filter(f=>!f.old && f.shared && /pdf/.test(f.mime) && f.name.indexOf(/초/.test(lvK)?'초등':(CUR.grade||'§'))>=0).sort((a,b)=>(b.updated||'').localeCompare(a.updated||''))[0] : null;
   const dn = doc ? doc.name.replace(/\.pdf$/i,'') : '(안내문 탭에서 고른 안내문 이름)';
   const t3 = head + '상담 때 말씀드린 안내문 보내드립니다^^\n(시간표, 과목별 수업 방식과 수강료까지 한 번에 보실 수 있습니다.)\n\n▶ '+dn+'\n'+(doc?'https://drive.google.com/file/d/'+doc.id+'/view?usp=sharing':'(안내문 탭 › 링크 복사 후 여기에 붙여넣기)')+'\n\n'+lines.filter(l=>!/첫 수업|레벨테스트/.test(l)).join('\n') + tail;
+  const TT1 = ttText(CUR);
+  const endD = CUR.startDate ? (()=>{ const d=new Date(CUR.startDate+'T00:00:00'); const e=new Date(d.getFullYear(), d.getMonth()+1, d.getDate()-1); return (d.getMonth()+1)+'월'+d.getDate()+'일~'+(e.getMonth()+1)+'월'+e.getDate()+'일'; })() : '';
+  const brS = br.replace(/관$/,'');
+  const t4 = '['+brS+' 일품학원 수강료 및 시간표 안내]\n\n'+(CUR.grade||'')+' '+(CUR.name||'')+'\n\n수강과목: '+(CUR.subjects||[]).map(x=>SUBJ_NAME[x]||x).join(', ').replace('국어·과학','국어, 과학')+'\n\n시간표:\n'+(TT1.lines.length?TT1.lines.join('\n'):'(시간 직접 적어 주세요)')+'\n\n'+(CUR.feeCheck?'수강료: (금액 확인 후 적어 주세요)':'수강료: '+won(reg+adj))+(endD?'\n(기간: '+endD+')':'')+'\n\n수강료는 카드 및 계좌 중\n편한 방식으로 부탁드립니다.\n\n'+(ACCT[br]||'(계좌 번호 적어 주세요)');
   const m = document.createElement('div'); m.className='modal';
-  m.innerHTML = '<div class="box" style="max-width:520px"><h3>문자 만들기</h3><div class="chips" style="margin:8px 0"><button class="chip on" data-t="2">상담 후 정리</button><button class="chip" data-t="3">안내문 보내기</button><button class="chip" data-t="1">부재중</button></div>'+(CUR.feeCheck?'<div class="sub" style="color:var(--red);font-weight:700">⚠ 수강료표에 없는 조합이라 문자에 금액을 넣지 않았어요</div>':'')+'<textarea id="smsT" style="min-height:240px">'+esc(t2)+'</textarea><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" id="smsX">닫기</button><button class="btn fill" id="smsC">복사</button></div></div>';
+  m.innerHTML = '<div class="box" style="max-width:520px"><h3>문자 만들기</h3><div class="chips" style="margin:8px 0"><button class="chip on" data-t="2">상담 후 정리</button><button class="chip" data-t="4">시간표 · 수강료 안내</button><button class="chip" data-t="3">안내문 보내기</button><button class="chip" data-t="1">부재중</button></div><div class="sub" id="smsW" style="color:var(--red);font-weight:700;display:none"></div>'+(CUR.feeCheck?'<div class="sub" style="color:var(--red);font-weight:700">⚠ 수강료표에 없는 조합이라 문자에 금액을 넣지 않았어요</div>':'')+'<textarea id="smsT" style="min-height:240px">'+esc(t2)+'</textarea><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" id="smsX">닫기</button><button class="btn fill" id="smsC">복사</button></div></div>';
   document.body.appendChild(m);
-  m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ m.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b)); $('smsT').value = b.dataset.t==='1'?t1:b.dataset.t==='3'?t3:t2; if(b.dataset.t==='3'&&!DOCS) loadDocs().then(()=>{}); });
+  m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{ m.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b)); $('smsT').value = b.dataset.t==='1'?t1:b.dataset.t==='3'?t3:b.dataset.t==='4'?t4:t2; const w=$('smsW'); const wm=b.dataset.t==='4'?[TT1.miss, ACCT[br]?'':br+' 계좌가 아직 없어요 (문자에 직접 적어 주세요)', CUR.startDate?'':'등원 예정일이 없어서 기간을 뺐어요'].filter(Boolean).join(' · '):''; w.textContent=wm?'⚠ '+wm:''; w.style.display=wm?'block':'none'; if(b.dataset.t==='3'&&!DOCS) loadDocs().then(()=>{}); });
   $('smsX').onclick=()=>m.remove();
   $('smsC').onclick=()=>{ $('smsT').select(); try{ navigator.clipboard.writeText($('smsT').value).then(()=>toast('복사했어요')).catch(()=>{document.execCommand('copy');toast('복사했어요');}); }catch(e){ document.execCommand('copy'); toast('복사했어요'); } };
 };
@@ -560,7 +596,7 @@ $('btnPrint').onclick = () => {
     r('학교',(c.school||'')+(c.nextSchool?' → '+c.nextSchool:''),'학년',c.grade)+r('집 주소',c.address)+
     r('부모님 성함',(c.parentName||'')+(c.parentRel?' ('+c.parentRel+')':''),'부모님 휴대폰',c.parentPhone)+r('학생 휴대폰',c.studentPhone,'학원 내 친구',c.friends)+r('형제 관계',c.siblings)+
     r('학습 상태',c.study||'')+
-    r('내신 (국/영/수/과)','중간 '+sc(c.scoreMid)+'\n기말 '+sc(c.scoreFinal)+(c.gaNaesin?'\n가내신 '+c.gaNaesin:''))+
+    r('내신 (국/영/수/과)','중간 '+sc(c.scoreMid)+'\n기말 '+sc(c.scoreFinal)+(c.gaNaesin?'\n가내신 '+c.gaNaesin:'')+(Object.values(c.scoreMock||{}).some(Boolean)?'\n모의고사 '+['국','영','수','과'].map(k=>(k==='과'?'탐 ':k+' ')+((c.scoreMock||{})[k]||'-')).join(' / ')+((c.scoreMock||{})['회차']?' ('+c.scoreMock['회차']+')':''):''))+
     r('테스트 결과','영어 '+(c.testEng||'-')+' / 수학 '+(c.testMath||'-')+(c.testEtc?' / '+c.testEtc:''),'테스트 일정',c.testDate)+r('전 학원 퇴원 이유',c.leaveReason)+
     r('월 수강료',c.monthly?won(c.monthly)+(c.bundleDc?' (묶음 할인 '+won(c.bundleDc)+')':'')+(c.siblingDc?' (형제 할인 '+won(c.siblingDc)+')':''):'','특강',(c.specials||[]).map(x=>x.name+' '+won(x.fee)).join(', '))+
     r('등원 예정일',c.startDate,'청강·체험',c.trial)+r('반 배정',c.classAssign,'담임 배정',c.homeroom)+(c.needCheck?r('확인 필요',c.needCheck):'')+r('셔틀 차량 탑승',(c.shuttle||'')+(c.shuttleStop?' · '+c.shuttleStop:''),'셔틀 · 시간표 안내',((c.checks||{})['셔틀 안내']?'셔틀 O':'셔틀 X')+' / '+((c.checks||{})['시간표 안내']?'시간표 O':'시간표 X'))+
@@ -615,6 +651,9 @@ function renderList(){
     const L = LIST.filter(x => brOk(x) && (LF.st==='전체'?!arch(x):LF.st==='보관함'?arch(x):LF.st==='처리할 일'?todo(x):x.status===LF.st) && qOk([x.name,x.school,x.grade,x.parentPhone,x.memo,x.teacher].join(' ')));
     const upB = up.filter(brOk);
     const hwN = LIST.filter(x=>brOk(x)&&x.hw&&!x.hw.ok).length; if (hwN) body += '<div class="oldnote" style="margin-top:0">✍️ 손글씨 상담 <b>'+hwN+'건</b>이 오타 확인을 기다려요. 카드를 눌러 원문과 비교한 뒤 "오타 확인 완료"를 눌러 주세요. (확인 전까지 처리할 일 목록에 보여요)</div>';
+    const d14 = (()=>{ const d=new Date(Date.now()-14*864e5); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); })();
+    const stale = LIST.filter(x=>brOk(x) && ['상담중','테스트 예정','등록 예정','보류'].includes(x.status) && String(x.updated||x.date||'').slice(0,10) < d14 && !(x.nextContact && x.nextContact > td));
+    if (LF.st==='처리할 일' && stale.length) body += '<div class="stale"><b>⏰ 2주 넘게 그대로인 상담 '+stale.length+'명</b><div class="sub" style="margin:2px 0 6px">연락했으면 <b>연락했어요</b>(다음 연락일 1주 뒤로), 안 다니기로 했으면 <b>미등원으로 정리</b>를 눌러 주세요. 미등원은 상담 기록지에 X 표시 + 「미등원 보관」 탭으로 옮겨져요.</div>'+stale.map(x=>'<div class="strow"><span class="nm">'+esc(x.name)+'</span><span class="sub">'+esc([x.branch,x.grade,x.status,'마지막 수정 '+String(x.updated||'').slice(5,10)].filter(Boolean).join(' · '))+'</span><span class="sp"></span><button class="btn sm" data-stc="'+esc(x.id)+'">연락했어요</button><button class="btn sm" data-stx="'+esc(x.id)+'" style="color:var(--red);border-color:var(--red)">미등원으로 정리</button></div>').join('')+'</div>';
     if (LF.st==='처리할 일' && upB.length) body += '<div class="vban" id="vban"><b>방문 예정 '+upB.length+'명</b> · '+upB.slice(0,3).map(v=>esc(fmtD(v.date)+' '+(v.time||'')+' '+v.name)).join(', ')+(upB.length>3?' 외':'')+'<span>보기 ›</span></div>';
     if (LF.st==='보관함') body += '<div class="sub" style="margin:0 2px 8px">상담 목록에서 빠진 학생들이에요. <b>등록 완료</b>는 상담 기록지(연도별 지점 탭)에 등원 O로 저장됐고, <b>미등원</b>은 기록지에 X 표시 + 「미등원 보관」 탭에 정리돼요. 상태를 다시 바꾸면 목록으로 돌아와요.</div>';
     body += L.length? L.map(listCard).join('') : '<div class="msg">조건에 맞는 상담이 없어요</div>';
@@ -634,6 +673,10 @@ function renderList(){
   document.querySelectorAll('[data-lb]').forEach(b=>b.onclick=()=>{LF.br=b.dataset.lb;renderList();});
   document.querySelectorAll('[data-ls]').forEach(b=>b.onclick=()=>{LF.st=b.dataset.ls;renderList();});
   if ($('vban')) $('vban').onclick=()=>{LF.st='방문 예정';renderList();};
+  const quick = async (id, fn, msg) => { const o0=LIST.find(x=>x.id===id); if(!o0) return; const o=JSON.parse(JSON.stringify(o0)); fn(o); o._rev=Number(o0.rev||0);
+    try { const r=await run('saveConsult', TOKEN, o); LIST=r.list; renderList(); const sy=r.sync; toast(sy&&sy.err?'저장했지만 상담 기록지 정리는 실패했어요: '+sy.err:msg); } catch(e){ toast('저장 실패: '+(String(e.message||e).indexOf('CONFLICT')>=0?'다른 화면에서 먼저 고쳤어요. 새로고침 후 다시 눌러 주세요':(e.message||e))); } };
+  document.querySelectorAll('[data-stc]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); b.disabled=true; const d=new Date(Date.now()+7*864e5); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); const nd=d.toISOString().slice(0,10); quick(b.dataset.stc, o=>{ o.nextContact=nd; o.memo=[o.memo, today()+' 연락함'].filter(Boolean).join('\n'); }, '다음 연락일을 '+nd.slice(5)+'로 미뤘어요'); });
+  document.querySelectorAll('[data-stx]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const o0=LIST.find(x=>x.id===b.dataset.stx); if(!o0||!confirm(o0.name+' 학생을 미등원으로 정리할까요?\n상담 기록지에 X 표시하고 「미등원 보관」 탭으로 옮겨요. (나중에 상태를 바꾸면 목록으로 돌아와요)')) return; b.disabled=true; quick(o0.id, o=>{ o.status='미등원'; }, o0.name+' · 미등원으로 정리해서 보관함으로 옮겼어요'); });
   if ($('visRe')) $('visRe').onclick=e=>{e.preventDefault();VIS=null;loadVisits(true);};
   document.querySelectorAll('[data-img]').forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); showConsultImage(LIST.find(x=>x.id===b.dataset.img)); });
   document.querySelectorAll('.item[data-id]').forEach(e=>e.onclick=()=>{ if (unsaved() && !confirm('작성 중인 내용('+(CUR.name||'이름 없음')+')이 저장되지 않았어요. 이 상담을 열까요?')) return; newForm(LIST.find(x=>x.id===e.dataset.id)); show('form'); });
@@ -860,7 +903,7 @@ function renderHW(){
    '<tr><th><span class="tx">집 주소</span></th><td colspan="3">'+HWZ('address',50)+'</td></tr>'+
    '<tr><th><span class="tx">학원 내 친구</span></th><td>'+HWZ('friends',48)+'</td><th><span class="tx">테스트 일정</span></th><td>'+HWZ('testDate',48)+'</td></tr>'+
    '<tr><th><span class="tx">학습 상태</span><small class="tx">진도 · 강약 과목</small></th><td colspan="3">'+HWZ('study',96)+'</td></tr>'+
-   '<tr><th><span class="tx">내신 성적</span><small class="tx">점수 · 등급</small></th><td colspan="3"><table class="hwsc" data-zr="scores"><tr><th></th><th><span class="tx">영어</span></th><th><span class="tx">수학</span></th><th><span class="tx">국어</span></th><th><span class="tx">과학</span></th></tr><tr><th><span class="tx">중간</span></th>'+sc('Mid')+'</tr><tr><th><span class="tx">기말</span></th>'+sc('Final')+'</tr></table></td></tr>'+
+   '<tr><th><span class="tx">내신 성적</span><small class="tx">점수 · 등급</small></th><td colspan="3"><table class="hwsc" data-zr="scores"><tr><th></th><th><span class="tx">영어</span></th><th><span class="tx">수학</span></th><th><span class="tx">국어</span></th><th><span class="tx">과학</span></th></tr><tr><th><span class="tx">중간</span></th>'+sc('Mid')+'</tr><tr><th><span class="tx">기말</span></th>'+sc('Final')+'</tr><tr><th><span class="tx">모의</span></th>'+sc('Mock')+'</tr></table><span class="tx hwsm">모의고사는 고등학생만 · 등급으로 · 과학 칸 = 탐구</span></td></tr>'+
    '<tr><th><span class="tx">테스트 결과</span></th><td colspan="3"><div class="hwrow"><span class="tx hwk">영어</span>'+HWZ('testEng',48)+'<span class="tx hwk">수학</span>'+HWZ('testMath',48)+'</div></td></tr>'+
    '<tr><th><span class="tx">전 학원<br>퇴원 이유</span></th><td colspan="3">'+HWZ('leaveReason',50)+'</td></tr>'+
    '<tr><th><span class="tx">등원 예정일</span></th><td>'+HWZ('startDate',48,'예: 12/1')+'</td><th><span class="tx">청강·체험</span></th><td>'+HWZ('trial',48)+'</td></tr>'+
@@ -1131,7 +1174,7 @@ async function scanOne(file, thumb){
   const cln=t=>t.replace(/[^가-힣a-zA-Z0-9.,/\-~()+:\s]/g,'').replace(/\s+/g,' ').trim();
   if (cln(one('topMemo'))) memo.unshift('상단 메모: '+cln(one('topMemo'))); if (cln(one('topRight'))) memo.unshift('오른쪽 위 표시: '+cln(one('topRight')));
   if (memo.length) o.memo=memo.join('\n');
-  ['Mid','Final'].forEach(s=>['영','수','국','과'].forEach(x=>{ const t=one('sc'+s+x); if(t) (o['score'+s]=o['score'+s]||{})[x]=t; }));
+  ['Mid','Final','Mock'].forEach(s=>['영','수','국','과'].forEach(x=>{ const t=one('sc'+s+x); if(t) (o['score'+s]=o['score'+s]||{})[x]=t; }));
   // 과목
   const lv=levelOf(o.grade), ok=SUBJ[lv]||['국','영','수','과'];
   const subT=one('subj').replace(/단\s*과\s*반|종\s*합\s*반/g,' ');
@@ -1176,7 +1219,7 @@ async function hwSubmit(){
     o.parentPhone = hwPhone(T.parentPhone); o.studentPhone = hwPhone(T.studentPhone);
     const odd = [];
     [['startDate','등원 예정일'],['nextContact','다음 연락일']].forEach(([k,lb])=>{ if(!T[k]) return; const [v,raw]=hwDate(T[k]); if(v) o[k]=v; else { o.notes[lb]=raw; odd.push(lb+' 날짜를 못 읽었어요 ('+raw+')'); } });
-    ['Mid','Final'].forEach(s=>['영','수','국','과'].forEach(x=>{ const t=one('sc'+s+x); if(t) (o['score'+s]=o['score'+s]||{})[x]=t; }));
+    ['Mid','Final','Mock'].forEach(s=>['영','수','국','과'].forEach(x=>{ const t=one('sc'+s+x); if(t) (o['score'+s]=o['score'+s]||{})[x]=t; }));
     const got = Object.keys(T).filter(k=>T[k]);
     const miss = zones.map(z=>z.k).filter(k=>!T[k] && k.indexOf('@')<0);
     o.hw = { img: r.img.id, url: r.img.url, W: page.W, H: page.H, rects: page.rects, ok: false, raw: T, miss };
@@ -1191,7 +1234,7 @@ async function hwSubmit(){
         oo.name=k.name; oo.grade=k.grade||(i===0?st.grade:'')||st.grade||''; oo.subjects=hwSubjFor(st.subjects, oo.grade);
         oo.siblings=[o.siblings, '같이 상담: '+kids.filter((_,j)=>j!==i).map(x=>x.name+(x.grade?'('+x.grade+')':'')).join(', ')].filter(Boolean).join(' / ');
         oo.sibling = kids.length===2?'2자녀':'3자녀';
-        if (i>0) { oo.scoreMid={}; oo.scoreFinal={}; oo.gaNaesin=''; }
+        if (i>0) { oo.scoreMid={}; oo.scoreFinal={}; oo.scoreMock={}; oo.gaNaesin=''; }
         oo.hw.raw = Object.assign({}, oo.hw.raw, {name: k.raw||T.name});
         oo.needCheck = (o.needCheck||'') + ' / 형제 '+kids.length+'명을 한 상담지에서 나눠 저장 ('+tag+') · 이름 · 학년 · 과목 확인' + (i>0?' · 성적 · 가내신은 첫 학생 기록에만 들어감':'') + (k.grade?'':' · 학년을 못 읽어 직접 골라 주세요');
         const sv = await run('saveConsult', TOKEN, oo); oo.id = sv.id; LIST = sv.list; const me = LIST.find(x=>x.id===sv.id); if (me) { oo.updated = me.updated; oo.rev = me.rev; oo.created = me.created; } saved.push(oo); }
@@ -1223,7 +1266,7 @@ async function hwDecorate(){
   let im; try { im = await hwImgLoad(h.img); } catch(e){ return; }
   if (CUR.hw !== h) return;
   Object.keys(h.rects||{}).forEach(k => {
-    if (/^sc(Mid|Final)/.test(k)) { const mm=k.match(/^sc(Mid|Final)(.)$/); const inp=P.querySelector('[data-sc="score'+mm[1]+'"][data-s="'+mm[2]+'"]'); const has=!!(h.raw||{})[k], ms=(h.miss||[]).includes(k); if (!inp||(!has&&!ms)) return; inp.classList.add(has?'hwfix':'hwmiss'); let wrap=P.querySelector('#hwScSrc'); if(!wrap){ wrap=document.createElement('div'); wrap.id='hwScSrc'; wrap.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:6px'; const t=P.querySelector('table.sct'); if(t) t.insertAdjacentElement('afterend',wrap); } const c=document.createElement('div'); c.className='hwsrc'; c.innerHTML='<span>'+(mm[1]==='Mid'?'중간':'기말')+' '+mm[2]+'</span><img style="max-width:150px" src="'+hwCrop(im,h.rects[k],150)+'">'; wrap.appendChild(c); return; }
+    if (/^sc(Mid|Final|Mock)/.test(k)) { const mm=k.match(/^sc(Mid|Final|Mock)(.)$/); const inp=P.querySelector('[data-sc="score'+mm[1]+'"][data-s="'+mm[2]+'"]'); const has=!!(h.raw||{})[k], ms=(h.miss||[]).includes(k); if (!inp||(!has&&!ms)) return; inp.classList.add(has?'hwfix':'hwmiss'); let wrap=P.querySelector('#hwScSrc'); if(!wrap){ wrap=document.createElement('div'); wrap.id='hwScSrc'; wrap.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:6px'; const t=P.querySelector('table.sct'); if(t) t.insertAdjacentElement('afterend',wrap); } const c=document.createElement('div'); c.className='hwsrc'; c.innerHTML='<span>'+(mm[1]==='Mid'?'중간':mm[1]==='Mock'?'모의':'기말')+' '+mm[2]+'</span><img style="max-width:150px" src="'+hwCrop(im,h.rects[k],150)+'">'; wrap.appendChild(c); return; }
     if (k==='scores') return;
     const el = k==='scores' ? P.querySelector('table.sct') : P.querySelector('[data-k="'+k+'"]'); if (!el) return;
     if (k!=='scores' && !(h.raw||{})[k] && !(h.miss||[]).includes(k)) return;
@@ -1279,6 +1322,7 @@ async function consultImage(c){
   row([['형제 관계',c.siblings||'']]);
   row([['학습 상태',c.study||'']]);
   row([['내신 성적','중간  '+sc(c.scoreMid)+'\n기말  '+sc(c.scoreFinal)]]);
+  if (Object.values(c.scoreMock||{}).some(Boolean)) row([['모의고사 (등급)',['국','영','수','과'].map(k=>(k==='과'?'탐구 ':k+' ')+((c.scoreMock||{})[k]||'-')).join(' / ')+((c.scoreMock||{})['회차']?'  ('+c.scoreMock['회차']+')':'')]]);
   row([['테스트 결과','영어 '+(c.testEng||'-')+'  /  수학 '+(c.testMath||'-')+(c.testEtc?'  /  '+c.testEtc:'')],['테스트 일정',c.testDate||'']]);
   row([['전 학원\n퇴원 이유',c.leaveReason||'']]);
   row([['수강료',fee],['특강',sp.length?sp.map(s=>s.name+' '+won(s.fee)).join('\n'):'']]);
