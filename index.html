@@ -100,7 +100,7 @@ table.ft td.n{text-align:right;white-space:nowrap}
 .sub{font-size:13px;color:var(--mut)}
 .hidden{display:none!important}
 @media (max-width:640px){.tabs{flex-wrap:nowrap;overflow-x:auto;width:100%;margin-left:0;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}.tabs::-webkit-scrollbar{display:none}.tab{flex:none}header{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:8px}}
-.phonenote{background:#fff8e1;border:1px solid #f1d58a;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:14px;line-height:1.55}
+.phonenote{position:relative;z-index:17;background:#fff8e1;border:1px solid #f1d58a;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:14px;line-height:1.55}
 .phonenote .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .scbox{max-width:900px;margin:0 auto}
 .scdrop{border:2px dashed #b9c0d6;border-radius:14px;background:#fff;padding:26px 16px;text-align:center;cursor:pointer;display:block}
@@ -318,8 +318,9 @@ function show(p){
   if (p==='doc' && !DOCS) loadDocs();
   if (p==='list') loadVisits();
   if (p==='scan') renderScan();
+  if ($('phoneNote')) $('phoneNote').classList.toggle('hidden', p!=='hw');
   if (p==='hw') { document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight+'px'); renderHW();
-    if (innerWidth<600 && !$('phoneNote')) { const n=document.createElement('div'); n.id='phoneNote'; n.className='phonenote'; n.innerHTML='<b>📱 휴대폰은 화면이 작아서 손글씨 칸이 너무 작아요.</b><br>휴대폰에서는 아래 둘 중 하나가 편해요. (손글씨는 패드에서 써 주세요)<div class="row"><button class="btn sm fill" data-go="form">새 상담 (자판으로 입력)</button><button class="btn sm" data-go="scan">📷 상담지 사진 올리기</button></div>'; $('pHw').prepend(n); n.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go)); } }
+    if (innerWidth<600 && !$('phoneNote')) { const n=document.createElement('div'); n.id='phoneNote'; n.className='phonenote'; n.innerHTML='<b>📱 휴대폰은 화면이 작아서 손글씨 칸이 너무 작아요.</b><br>휴대폰에서는 아래 둘 중 하나가 편해요. (손글씨는 패드에서 써 주세요)<div class="row"><button class="btn sm fill" data-go="form">새 상담 (자판으로 입력)</button><button class="btn sm" data-go="scan">📷 상담지 사진 올리기</button></div>'; $('pHw').parentNode.insertBefore(n,$('pHw')); n.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>show(b.dataset.go)); } }
   const onTab=document.querySelector('.tab.on'); if (onTab && onTab.scrollIntoView && innerWidth<640) try{ onTab.scrollIntoView({block:'nearest',inline:'center'}); }catch(e){}
   window.scrollTo(0,0);
 }
