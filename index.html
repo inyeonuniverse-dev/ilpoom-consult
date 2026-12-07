@@ -99,6 +99,14 @@ table.ft td.n{text-align:right;white-space:nowrap}
 .modal h3{margin:0 0 6px;color:var(--g);font-size:18px}
 .sub{font-size:13px;color:var(--mut)}
 .hidden{display:none!important}
+.scbox{max-width:900px;margin:0 auto}
+.scdrop{border:2px dashed #b9c0d6;border-radius:14px;background:#fff;padding:26px 16px;text-align:center;cursor:pointer;display:block}
+.scdrop b{font-size:17px;color:var(--g)}
+.scitem{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px;margin-top:10px}
+.scitem canvas{width:150px;border:1px solid var(--bd);border-radius:6px;flex:none}
+.scitem .st{font-size:14px;line-height:1.5}
+.scitem .st b{color:var(--g)}
+.scitem.bad{border-color:var(--red)}
 .ttwrap{overflow-x:auto}table.ttv{width:100%;border-collapse:separate;border-spacing:4px;min-width:820px;table-layout:fixed}
 table.ttv th{background:var(--g);color:#fff;padding:8px;border-radius:6px;font-size:14px}table.ttv th.c0{background:var(--red);width:110px}
 table.ttv td{background:#f2f4fa;border-radius:6px;text-align:center;font-weight:800;color:var(--g);height:46px;font-size:14px}
@@ -197,6 +205,7 @@ input.hwfix,textarea.hwfix{background:#fff7cc!important;border-color:#e8c650!imp
     <div class="ttl">입회 상담</div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-p="form">새 상담</button><button class="tab" data-p="hw">✍️ 손글씨 상담</button>
+      <button class="tab" data-p="scan">📷 종이 상담지</button>
       <button class="tab" data-p="list">상담 목록</button>
       <button class="tab" data-p="doc">안내문</button>
       <button class="tab" data-p="tt">시간표</button>
@@ -208,7 +217,7 @@ input.hwfix,textarea.hwfix{background:#fff7cc!important;border-color:#e8c650!imp
 
 <main>
   <div id="pForm"></div>
-  <div id="pHw" class="hidden"></div><div id="pList" class="hidden"></div>
+  <div id="pHw" class="hidden"></div><div id="pScan" class="hidden"></div><div id="pList" class="hidden"></div>
   <div id="pDoc" class="hidden"></div>
   <div id="pTt" class="hidden"></div>
   <div id="pFee" class="hidden"></div>
@@ -301,10 +310,11 @@ async function boot(){
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => show(b.dataset.p));
 function show(p){
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.p===p));
-  ['form','hw','list','doc','tt','fee','set'].forEach(k => $('p'+k[0].toUpperCase()+k.slice(1)).classList.toggle('hidden', k!==p));
+  ['form','hw','scan','list','doc','tt','fee','set'].forEach(k => $('p'+k[0].toUpperCase()+k.slice(1)).classList.toggle('hidden', k!==p));
   $('bar').classList.toggle('hidden', p!=='form');
   if (p==='doc' && !DOCS) loadDocs();
   if (p==='list') loadVisits();
+  if (p==='scan') renderScan();
   if (p==='hw') { document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight+'px'); renderHW(); }
   window.scrollTo(0,0);
 }
@@ -1000,6 +1010,139 @@ function hwKids(T, nClusters){
   return names.slice(0,3).map((n,i)=>({name:n, grade:grades.length===names.length?grades[i]:'', raw:all}));
 }
 function hwSubjFor(subs, grade){ const lv=levelOf(grade); const ok=SUBJ[lv]||['국','영','수','과']; let out=[]; (subs||[]).forEach(s=>{ if(ok.includes(s)) out.push(s); else if(s==='국과'){ if(ok.includes('국')) out.push('국'); if(ok.includes('과')) out.push('과'); } else if((s==='국'||s==='과')&&ok.includes('국과')) out.push('국과'); }); return [...new Set(out)]; }
+/* ---------- 📷 종이 상담지 (예전 「신입생 입회 상담자료」 양식 사진 → 자동 입력) ---------- */
+// 표 안 위치(표 왼쪽 위 = 0,0 / 오른쪽 아래 = 1,1). 원본 양식 기준으로 잰 값
+const SCAN_Z = {
+  name:[.1633,0,.4988,.0434], subj:[.6621,0,1,.0434], school:[.1633,.0434,.4988,.0861], gradeT:[.6621,.0434,1,.0861],
+  address:[.1633,.0861,1,.1335], parentName:[.1633,.1335,1,.1810], parentPhone:[.1633,.1810,1,.2285],
+  studentPhone:[.1633,.2285,.4988,.2759], friends:[.6621,.2285,1,.2759], siblings:[.1633,.2759,1,.3720],
+  study:[.1633,.3720,.4586,.5718],
+  'scMid영':[.6879,.4394,.7651,.5050],'scMid수':[.7651,.4394,.8431,.5050],'scMid국':[.8431,.4394,.9212,.5050],'scMid과':[.9212,.4394,1,.5050],
+  'scFinal영':[.6879,.5050,.7651,.5718],'scFinal수':[.7651,.5050,.8431,.5718],'scFinal국':[.8431,.5050,.9212,.5718],'scFinal과':[.9212,.5050,1,.5718],
+  testEng:[.1633,.6386,.2993,.7047], testMath:[.2993,.6386,.4586,.7047], leaveReason:[.6098,.5718,1,.7047],
+  startDate:[.1633,.7047,1,.7645], classAssign:[.1633,.7645,1,.8236],
+  shuttleT:[.1633,.8236,.4586,.8822], shuttleInfo:[.6098,.8236,1,.8822], ttInfo:[.1633,.8822,.4586,.9408], homeroom:[.6098,.8822,1,.9408],
+  booksT:[.1633,.9408,1,1], topMemo:[.16,-.029,1,-.002], topRight:[.82,-.13,1.03,-.031]
+};
+const SCAN = { branch:'', status:'상담중', items:[] };
+function renderScan(){
+  const P=$('pScan'); if(!SCAN.branch){ try{ SCAN.branch=localStorage.getItem('ilpum_last_br')||''; }catch(e){} }
+  P.innerHTML='<div class="scbox"><section class="card"><h2 style="margin:0 0 4px">📷 종이 상담지 사진으로 입력</h2>'+
+   '<div class="sub">예전 종이 양식 「신입생 입회 상담자료」를 찍은 사진(또는 스캔)을 올리면 칸별로 글씨를 읽어서 상담 기록을 만들어요. 여러 장을 한 번에 올려도 돼요 (한 장 = 학생 한 명).</div>'+
+   '<div class="f" style="margin-top:12px"><label class="l">지점 (필수)</label><div class="chips">'+['고읍관','옥정관'].map(b=>'<button class="chip'+(SCAN.branch===b?' on':'')+'" data-scb="'+b+'">'+b+'</button>').join('')+'</div></div>'+
+   '<div class="f"><label class="l">진행 상태</label><div class="chips">'+['상담중','테스트 예정','등록 예정','등록 완료','보류'].map(b=>'<button class="chip'+(SCAN.status===b?' on':'')+'" data-scs="'+b+'">'+b+'</button>').join('')+'</div></div>'+
+   '<label class="scdrop" style="margin-top:12px"><b>사진 고르기 · 찍기</b><div class="sub" style="margin-top:4px">종이를 화면에 꽉 차게, 위에서 똑바로 찍어 주세요. 표 테두리 네 귀퉁이가 다 나와야 해요.</div><input type="file" id="scIn" accept="image/*" multiple style="display:none"></label>'+
+   '<div id="scList"></div></section></div>';
+  P.querySelectorAll('[data-scb]').forEach(b=>b.onclick=()=>{ SCAN.branch=b.dataset.scb; try{localStorage.setItem('ilpum_last_br',SCAN.branch);}catch(e){} renderScan(); });
+  P.querySelectorAll('[data-scs]').forEach(b=>b.onclick=()=>{ SCAN.status=b.dataset.scs; renderScan(); });
+  $('scIn').onchange=async e=>{ const fs=[...e.target.files]; e.target.value=''; if(!fs.length) return;
+    if(!SCAN.branch){ toast('지점(고읍관 / 옥정관)을 먼저 눌러 주세요'); return; }
+    const L=$('scList'); const done=[];
+    const lock=document.createElement('div'); lock.className='hwlock'; lock.innerHTML='<div><b>종이 상담지 읽는 중</b><span id="scSec">0 / '+fs.length+'</span><small>한 장에 20~40초 정도 걸려요. 끝날 때까지 기다려 주세요.</small></div>'; document.body.appendChild(lock);
+    for (let i=0;i<fs.length;i++){ $('scSec').textContent=(i+1)+' / '+fs.length+'장';
+      const it=document.createElement('div'); it.className='scitem'; it.innerHTML='<canvas></canvas><div class="st"><b>'+esc(fs[i].name)+'</b><br>읽는 중…</div>'; L.prepend(it);
+      try { const o=await scanOne(fs[i], it.querySelector('canvas')); done.push(o); it.querySelector('.st').innerHTML='<b>'+esc(o.name)+'</b> · '+esc(o.grade||'학년 확인')+' · '+esc(o.school||'')+'<br>저장했어요. <button class="btn sm" data-open="'+o.id+'">열어서 오타 확인</button>'; it.querySelector('[data-open]').onclick=()=>{ newForm(LIST.find(x=>x.id===o.id)||o); show('form'); }; }
+      catch(err){ it.classList.add('bad'); it.querySelector('.st').innerHTML='<b>'+esc(fs[i].name)+'</b><br><span style="color:var(--red)">실패: '+esc(err.message||err)+'</span>'; }
+    }
+    lock.remove(); renderList();
+    if (done.length===1 && fs.length===1){ newForm(LIST.find(x=>x.id===done[0].id)||done[0]); show('form'); toast('저장했어요. 노란 칸을 원문과 비교해 오타를 확인해 주세요'); }
+    else toast(done.length+'장 저장했어요. 상담 목록에서 하나씩 오타 확인해 주세요');
+  };
+}
+async function scanLoad(file){
+  let bmp; try { bmp = await createImageBitmap(file, {imageOrientation:'from-image'}); } catch(e){ const u=URL.createObjectURL(file); const im=new Image(); im.src=u; await im.decode(); bmp=im; }
+  const W0=bmp.width, H0=bmp.height, k=Math.min(1, 1600/Math.max(W0,H0)*(H0>W0?1:1));
+  const c=document.createElement('canvas'); c.width=Math.round(W0*k); c.height=Math.round(H0*k); const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(bmp,0,0,c.width,c.height); return c;
+}
+// 표 바깥 테두리 찾기 (긴 가로줄 · 세로줄)
+function scanFindTable(c){
+  const s=Math.min(1,700/c.width), w=Math.round(c.width*s), h=Math.round(c.height*s);
+  const t=document.createElement('canvas'); t.width=w; t.height=h; const x=t.getContext('2d'); x.drawImage(c,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data; const dk=new Uint8Array(w*h); for(let i=0;i<w*h;i++){ const l=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2]; dk[i]=l<212?1:0; }
+  const rowN=new Array(h).fill(0); for(let y=0;y<h;y++){ let n=0; for(let xx=0;xx<w;xx++){ if(dk[y*w+xx]||(y>0&&dk[(y-1)*w+xx])||(y<h-1&&dk[(y+1)*w+xx])) n++; } rowN[y]=n; }
+  const rows=[]; for(let y=0;y<h;y++) if(rowN[y]>.62*w) rows.push(y);
+  if (rows.length<2) return null; const top=rows[0], bot=rows[rows.length-1]; if (bot-top<.4*h) return null;
+  const colN=new Array(w).fill(0); for(let xx=0;xx<w;xx++){ let n=0; for(let y=top;y<=bot;y++){ if(dk[y*w+xx]||(xx>0&&dk[y*w+xx-1])||(xx<w-1&&dk[y*w+xx+1])) n++; } colN[xx]=n; }
+  const cols=[]; for(let xx=0;xx<w;xx++) if(colN[xx]>.6*(bot-top)) cols.push(xx);
+  if (cols.length<2) return null; const lf=cols[0], rt=cols[cols.length-1]; const ar=(bot-top)/(rt-lf);
+  if (rt-lf<.5*w || ar<1.1 || ar>1.7) return null;
+  return [lf/s, top/s, rt/s, bot/s];
+}
+function scanRect(T, z, ins){ const tw=T[2]-T[0], th=T[3]-T[1]; const a=T[0]+z[0]*tw, b=T[1]+z[1]*th, c2=T[0]+z[2]*tw, d=T[1]+z[3]*th; const i=ins==null?Math.max(3,tw*.004):ins; return [Math.round(a+i), Math.round(b+i), Math.round(c2-a-2*i), Math.round(d-b-2*i)]; }
+// 칸 잘라서 글자 인식용으로 다듬기: 회색 표선·칸 배경은 지우고 진한 글씨만 남김
+function scanZoneImg(c, r, multi){
+  const [a,b,w,h]=r; if (w<8||h<8) return null;
+  const s=document.createElement('canvas'); s.width=w; s.height=h; const sx=s.getContext('2d'); sx.drawImage(c,a,b,w,h,0,0,w,h);
+  const d=sx.getImageData(0,0,w,h); let n=0, x0=w,y0=h,x1=-1,y1=-1;
+  for(let i=0;i<w*h;i++){ const l=.3*d.data[i*4]+.59*d.data[i*4+1]+.11*d.data[i*4+2]; const on=l<135; d.data[i*4]=d.data[i*4+1]=d.data[i*4+2]=on?0:255; d.data[i*4+3]=255; if(on){ n++; const xx=i%w, yy=(i/w)|0; if(xx<x0)x0=xx; if(xx>x1)x1=xx; if(yy<y0)y0=yy; if(yy>y1)y1=yy; } }
+  if (n<25) return null; sx.putImageData(d,0,0);
+  const bw=x1-x0+1, bh=y1-y0+1; let f = multi ? Math.min(2.5, 2400/bw) : Math.max(.6, Math.min(3, 130/bh)); if (bw*f>3000) f=3000/bw;
+  const pad=50, o=document.createElement('canvas'); o.width=Math.round(bw*f)+pad*2; o.height=Math.round(bh*f)+pad*2; const ox=o.getContext('2d');
+  ox.fillStyle='#fff'; ox.fillRect(0,0,o.width,o.height); ox.imageSmoothingQuality='high'; ox.drawImage(s,x0,y0,bw,bh,pad,pad,Math.round(bw*f),Math.round(bh*f));
+  return { b64:o.toDataURL('image/png').split(',')[1], ink:n/(w*h) };
+}
+function scanInk(c, r){ const [a,b,w,h]=r; if(w<2||h<2) return 0; const d=c.getContext('2d').getImageData(a,b,w,h).data; let n=0; for(let i=0;i<w*h;i++){ if(.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2]<120) n++; } return n/(w*h); }
+async function scanOne(file, thumb){
+  const c=await scanLoad(file);
+  let T=scanFindTable(c), guessed=false;
+  if (!T){ guessed=true; T=[c.width*.060, c.height*.114, c.width*.939, c.height*.9675]; }
+  // 미리보기 + 칸 표시
+  const tk=150/c.width; thumb.width=150; thumb.height=Math.round(c.height*tk); const tx=thumb.getContext('2d'); tx.drawImage(c,0,0,thumb.width,thumb.height);
+  tx.strokeStyle=guessed?'#E3141E':'#1a7f37'; tx.lineWidth=1.5; tx.strokeRect(T[0]*tk,T[1]*tk,(T[2]-T[0])*tk,(T[3]-T[1])*tk);
+  tx.strokeStyle='rgba(10,26,107,.5)'; tx.lineWidth=.6; Object.values(SCAN_Z).forEach(z=>{ const r=scanRect(T,z,0); tx.strokeRect(r[0]*tk,r[1]*tk,r[2]*tk,r[3]*tk); });
+  const zones=[], rects={};
+  Object.keys(SCAN_Z).forEach(k=>{ const r=scanRect(T,SCAN_Z[k]); r[0]=Math.max(0,r[0]); r[1]=Math.max(0,r[1]); r[2]=Math.min(c.width-r[0],r[2]); r[3]=Math.min(c.height-r[1],r[3]);
+    rects[k]=r; const z=scanZoneImg(c, r, /^(study|siblings|topMemo)$/.test(k)); if (z) zones.push({k, b64:z.b64}); });
+  // 단과반 / 종합반 동그라미: 글자 주변 잉크 양 비교
+  const tw=T[2]-T[0], th=T[3]-T[1];
+  const inkDan=scanInk(c, scanRect(T,[.6621,0,.745,.0434],2)), inkJong=scanInk(c, scanRect(T,[.915,0,1,.0434],2));
+  const jong = inkJong > inkDan*1.35 && inkJong>.04;
+  const full=document.createElement('canvas'); const kk=Math.min(1,1400/c.width); full.width=Math.round(c.width*kk); full.height=Math.round(c.height*kk); full.getContext('2d').drawImage(c,0,0,full.width,full.height);
+  Object.keys(rects).forEach(k=>rects[k]=rects[k].map(v=>Math.round(v*kk)));
+  const withTO=(p,ms)=>Promise.race([p,new Promise((_,rj)=>setTimeout(()=>rj(new Error('응답이 너무 늦어요(90초). 인터넷 확인 후 다시 올려 주세요')),ms))]);
+  const r=await withTO(run('hwSave', TOKEN, { img: full.toDataURL('image/png').split(',')[1], zones, label:'' }), 90000);
+  const Tx=r.text||{}; const one=k=>(Tx[k]||'').replace(/\n/g,' ').replace(/\s+/g,' ').trim();
+  const o=blank(); Object.assign(o,{ date: today(), branch: SCAN.branch, method:'방문', status: SCAN.status, source:'종이 상담지' });
+  const odd=[];
+  o.name=one('name').replace(/\s/g,'').replace(/[^가-힣a-zA-Z]/g,'');
+  o.school=one('school').replace(/\s/g,'').replace(/초$/,'초').replace(/[^가-힣0-9中初高]/g,'');
+  o.grade=hwGradeOf(one('gradeT').replace(/\s/g,'')) || hwGradeOf(one('school')) || '';
+  if (!o.grade) { // 학교 이름 끝(초/중/고) + 학년 칸 숫자 또는 학습 상태의 「○학년」으로 짐작
+    const lvC=(o.school.match(/(초|중|고)(등학교|학교)?$/)||[])[1]; const dg=(one('gradeT').match(/[1-6]/)||(Tx.study||'').match(/([1-6])\s*학년/)||[])[1]||(one('gradeT').match(/[1-6]/)||[])[0];
+    if (lvC && dg) { const g=(/예비/.test(one('gradeT'))?'예비':'')+lvC+dg; if (GRADES.includes(g)) { o.grade=g; odd.push('학년 글씨를 못 읽어 「'+g+'」로 짐작했어요 · 학년 확인'); } }
+  }
+  if (!o.grade) odd.push('학년을 못 읽었어요 · 직접 골라 주세요');
+  ['address','friends','leaveReason','classAssign','homeroom','testEng','testMath'].forEach(k=>{ if(one(k)) o[k]=one(k); });
+  const pn=one('parentName').replace(/\(?\s*부\s*\/\s*모\s*\)?/g,'').replace(/\([^()]{0,6}\/[^()]{0,6}\)/g,'').replace(/[^가-힣a-zA-Z\s]/g,'').trim(); if (pn.length>=2) o.parentName=pn;
+  if (/\(\s*부|부\s*\)/.test(Tx.parentName||'')===false && /[○◯O]\s*부|부\s*[○◯]/.test(Tx.parentName||'')) o.parentRel='부';
+  o.parentPhone=hwPhone(Tx.parentPhone); o.studentPhone=hwPhone(Tx.studentPhone);
+  if (Tx.study) o.study=Tx.study.trim();
+  const sib=(Tx.siblings||'').trim(); const memo=[];
+  if (sib){ if (/형|누나|언니|오빠|동생|쌍둥|자녀|첫째|둘째|막내/.test(sib)) o.siblings=sib.replace(/\n/g,' '); else memo.push(sib.replace(/\n/g,' ')); }
+  const cln=t=>t.replace(/[^가-힣a-zA-Z0-9.,/\-~()+:\s]/g,'').replace(/\s+/g,' ').trim();
+  if (cln(one('topMemo'))) memo.unshift('상단 메모: '+cln(one('topMemo'))); if (cln(one('topRight'))) memo.unshift('오른쪽 위 표시: '+cln(one('topRight')));
+  if (memo.length) o.memo=memo.join('\n');
+  ['Mid','Final'].forEach(s=>['영','수','국','과'].forEach(x=>{ const t=one('sc'+s+x); if(t) (o['score'+s]=o['score'+s]||{})[x]=t; }));
+  // 과목
+  const lv=levelOf(o.grade), ok=SUBJ[lv]||['국','영','수','과'];
+  const subT=one('subj').replace(/단\s*과\s*반|종\s*합\s*반/g,' ');
+  if (jong) { o.subjects=ok.slice(0, lv==='초등부'?3:4); odd.push('종합반에 동그라미로 보여서 전 과목으로 넣었어요 · 과목 확인'); }
+  else { const got=[]; if(/영/.test(subT)) got.push('영'); if(/수/.test(subT)) got.push('수'); if(/국/.test(subT)) got.push('국'); if(/과/.test(subT)) got.push('과'); o.subjects=hwSubjFor(got, o.grade); if(!o.subjects.length) odd.push('수강 과목(단과/종합)을 못 읽었어요'); }
+  // 등원 예정일
+  if (Tx.startDate){ const [v,raw]=hwDate(Tx.startDate); if(v) o.startDate=v; else { o.notes['등원 예정일']=raw; odd.push('등원 예정일 날짜를 못 읽었어요 ('+raw+')'); } }
+  // 셔틀 · 안내 여부 · 교재
+  const sh=one('shuttleT'); if (sh){ if(/미탑승|안\s*함|X|x|×|안탐|불가/.test(sh)) o.shuttle='미탑승'; else if(/미정|고민/.test(sh)) o.shuttle='미정'; else { o.shuttle='탑승'; if(!/^(O|o|○|탑승|예|네)$/.test(sh)) o.shuttleStop=sh; } }
+  const yes=t=>t && !/X|x|×|안\s*함|미|아니/.test(t);
+  if (yes(one('shuttleInfo'))) o.checks['셔틀 안내']=true; if (yes(one('ttInfo'))) o.checks['시간표 안내']=true;
+  const bk=one('booksT'); ['국어','영어','수학','과학'].forEach(x=>{ if(bk.indexOf(x[0])>=0) o.books[x]=true; }); if (bk) o.notes['교재 준비 (원문)']=bk;
+  const miss=['name','school','gradeT','parentPhone'].filter(k=>!Tx[k]);
+  o.hw={ img:r.img.id, url:r.img.url, W:full.width, H:full.height, rects, ok:false, raw:Tx, miss, scan:true };
+  o.photos=[{url:r.img.url, name:'종이 상담지 원문'}];
+  o.needCheck='종이 상담지 사진에서 자동 변환 · 원문과 비교해 오타 확인 필요'+(guessed?' / 표 테두리를 못 찾아 위치를 짐작했어요 (칸이 어긋났을 수 있어요)':'')+(miss.length?' / 빈칸 또는 못 읽은 칸: '+miss.join(', '):'')+(odd.length?' / '+odd.join(', '):'')+(r.err?' / 글자 인식 오류: '+r.err:'');
+  if (!o.name) o.name='(이름 확인)';
+  if (o.grade) o.subjects=hwSubjFor(o.subjects, o.grade);
+  const sv=await run('saveConsult', TOKEN, o); o.id=sv.id; LIST=sv.list; return o;
+}
 async function hwSubmit(){
   if (!hwHasInk()) return toast('상담지에 쓴 내용이 없어요');
   if (!HW.st.branch) { toast('지점(고읍관 / 옥정관)을 먼저 눌러 주세요'); document.querySelector('#hwPage .hwmeta').scrollIntoView({block:'center'}); return; }
