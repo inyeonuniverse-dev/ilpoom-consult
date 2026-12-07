@@ -205,7 +205,7 @@ input.hwfix,textarea.hwfix{background:#fff7cc!important;border-color:#e8c650!imp
     <div class="ttl">입회 상담</div>
     <div class="tabs" id="tabs">
       <button class="tab on" data-p="form">새 상담</button><button class="tab" data-p="hw">✍️ 손글씨 상담</button>
-      <button class="tab" data-p="scan">📷 종이 상담지</button>
+      <button class="tab" data-p="scan">📷 상담지 사진 올리기</button>
       <button class="tab" data-p="list">상담 목록</button>
       <button class="tab" data-p="doc">안내문</button>
       <button class="tab" data-p="tt">시간표</button>
@@ -247,7 +247,7 @@ const LOGO = (document.querySelector('.brand img')||{}).src || '';
 let TOKEN = '', FEES = [], LIST = [], SET = {}, CUR = {}, DIRTY = false;
 const BR_TEL = {'고읍관':'031-840-1230','옥정관':'031-928-5467'};
 const GRADES = ['예비초5','초5','예비초6','초6','예비중1','중1','예비중2','중2','예비중3','중3','예비고1','고1','예비고2','고2','예비고3','고3'];
-const STATUS = ['상담중','테스트 예정','등록 예정','등록 완료','보류','미등록'];
+const STATUS = ['상담중','테스트 예정','등록 예정','등록 완료','보류','미등원'];
 const SUBJ = {'초등부':['영','수','국과'],'중등부':['국','영','수','과'],'고1':['국','영','수','과'],'고2':['국','영','수','생명','화학','물리'],'고3':['국','영','확통','미적']};
 const SUBJ_NAME = {'국과':'국어·과학','국':'국어','영':'영어','수':'수학','과':'과학','생명':'생명','화학':'화학','물리':'물리','확통':'확통','미적':'미적'};
 
@@ -496,7 +496,7 @@ $('btnSave').onclick = async () => {
         else { LIST = await run('consults', TOKEN); renderList(); newForm(); toast('저장하지 않았어요'); b.disabled=false; b.textContent='저장'; return; }
       } else throw e; }
     delete CUR._rev; delete CUR._force; try{ if(CUR.branch) localStorage.setItem('ilpum_last_br', CUR.branch); }catch(e){}
-    CUR.id = r.id; LIST = r.list; const me = LIST.find(x=>x.id===r.id); if (me) { CUR.updated = me.updated; CUR.rev = me.rev; CUR.created = me.created; } DIRTY=false; if (CUR.srcKey && VIS) { const v=VIS.list.find(x=>x.key===CUR.srcKey); if(v) v.linked=CUR.id; } renderList(); keepScroll(renderForm); toast('저장했어요 (상담 기록지 › 입회상담 탭)'); }
+    CUR.id = r.id; LIST = r.list; const me = LIST.find(x=>x.id===r.id); if (me) { CUR.updated = me.updated; CUR.rev = me.rev; CUR.created = me.created; } DIRTY=false; if (CUR.srcKey && VIS) { const v=VIS.list.find(x=>x.key===CUR.srcKey); if(v) v.linked=CUR.id; } renderList(); keepScroll(renderForm); const sy=r.sync; toast(sy&&sy.err ? '저장했지만 상담 기록지 정리는 실패했어요: '+sy.err : sy ? (CUR.status==='등록 완료' ? '등록 완료 · 상담 기록지 「'+sy.sheet+'」 '+sy.row+'행에 '+(sy.mode==='new'?'새로 적었어요':'등원 O로 표시했어요')+' · 보관함으로 옮겼어요' : '미등원 · 상담 기록지에 X 표시하고 「미등원 보관」 탭에 정리했어요 · 보관함으로 옮겼어요') : '저장했어요 (상담 기록지 › 입회상담 탭)'); }
   catch(e){ delete CUR._rev; delete CUR._force; toast('저장 실패: '+(e.message||e)); }
   b.disabled=false; b.textContent='저장';
 };
@@ -585,12 +585,14 @@ function visitCard(v){
 }
 function renderList(){
   const td = today();
-  const act = x => !['등록 완료','보류','미등록'].includes(x.status);
+  LIST.forEach(x=>{ if (x.status==='미등록') x.status='미등원'; });
+  const act = x => !['등록 완료','보류','미등원'].includes(x.status);
+  const arch = x => x.status==='등록 완료' || x.status==='미등원';
   const brOk = x => LF.br==='전체'||x.branch===LF.br;
   const qOk = s => !LF.q || s.toLowerCase().includes(LF.q.toLowerCase());
   const vl = (VIS&&VIS.list)||[];
   const up = vl.filter(v=>v.upcoming), pend = vl.filter(v=>!v.upcoming && v.pending);
-  const isVis = LF.st==='방문 예정'||LF.st==='미등원';
+  const isVis = LF.st==='방문 예정'||LF.st==='등원 미확인';
   const todo = x => act(x) || (x.hw&&!x.hw.ok) || x.status==='보류';
   const LB = LIST.filter(brOk), upB0 = up.filter(brOk), pendB = pend.filter(brOk);
   const due = LB.filter(x=>act(x)&&x.nextContact&&x.nextContact<=td).length;
@@ -604,10 +606,11 @@ function renderList(){
     else { const L=(LF.st==='방문 예정'?up:pend).filter(v=>brOk(v)&&qOk([v.name,v.school,v.grade,v.memo].join(' ')));
       body = (VIS.err?'<div class="msg">'+esc(VIS.err)+'</div>':'') + '<div class="sub" style="margin:0 2px 8px">상담 기록지의 연도별 고읍관 · 옥정관 탭에서 불러왔어요. '+(LF.st==='방문 예정'?'오늘 이후 방문 예정자':'최근 60일 상담자 중 등원 여부가 O가 아닌 학생')+'이에요. 카드를 누르면 시트 내용이 채워진 상담서가 열려요. <a href="#" id="visRe">새로고침</a></div>' + (L.length?L.map(visitCard).join(''):'<div class="msg">해당하는 학생이 없어요</div>'); }
   } else {
-    const L = LIST.filter(x => brOk(x) && (LF.st==='전체'||(LF.st==='처리할 일'?todo(x):x.status===LF.st)) && qOk([x.name,x.school,x.grade,x.parentPhone,x.memo,x.teacher].join(' ')));
+    const L = LIST.filter(x => brOk(x) && (LF.st==='전체'?!arch(x):LF.st==='보관함'?arch(x):LF.st==='처리할 일'?todo(x):x.status===LF.st) && qOk([x.name,x.school,x.grade,x.parentPhone,x.memo,x.teacher].join(' ')));
     const upB = up.filter(brOk);
     const hwN = LIST.filter(x=>brOk(x)&&x.hw&&!x.hw.ok).length; if (hwN) body += '<div class="oldnote" style="margin-top:0">✍️ 손글씨 상담 <b>'+hwN+'건</b>이 오타 확인을 기다려요. 카드를 눌러 원문과 비교한 뒤 "오타 확인 완료"를 눌러 주세요. (확인 전까지 처리할 일 목록에 보여요)</div>';
     if (LF.st==='처리할 일' && upB.length) body += '<div class="vban" id="vban"><b>방문 예정 '+upB.length+'명</b> · '+upB.slice(0,3).map(v=>esc(fmtD(v.date)+' '+(v.time||'')+' '+v.name)).join(', ')+(upB.length>3?' 외':'')+'<span>보기 ›</span></div>';
+    if (LF.st==='보관함') body += '<div class="sub" style="margin:0 2px 8px">상담 목록에서 빠진 학생들이에요. <b>등록 완료</b>는 상담 기록지(연도별 지점 탭)에 등원 O로 저장됐고, <b>미등원</b>은 기록지에 X 표시 + 「미등원 보관」 탭에 정리돼요. 상태를 다시 바꾸면 목록으로 돌아와요.</div>';
     body += L.length? L.map(listCard).join('') : '<div class="msg">조건에 맞는 상담이 없어요</div>';
   }
   function listCard(x){ {
@@ -617,10 +620,10 @@ function renderList(){
         '<div class="d">'+[x.school, subs, x.startDate?'등원 '+x.startDate.slice(5):'', x.todo].filter(Boolean).map(esc).join(' · ')+'<br><span style="color:#9aa0ad">'+esc(['상담 '+(x.date||''), x.teacher, '수정 '+(x.updated||'')].filter(s=>s&&s.trim()).join(' · '))+'</span></div></div>';
     } }
   $('pList').innerHTML =
-    '<div class="kp"><div>전체 상담'+(LF.br!=='전체'?' · '+esc(LF.br):'')+'<b>'+LB.length+'</b></div><div>처리할 일<b>'+LB.filter(todo).length+'</b></div><div>보류<b>'+LB.filter(x=>x.status==='보류').length+'</b></div><div>오타 확인<b style="color:var(--red)">'+LB.filter(x=>x.hw&&!x.hw.ok).length+'</b></div><div>방문 예정<b style="color:var(--red)">'+(VIS?upB0.length:'…')+'</b></div><div>오늘까지 연락<b style="color:var(--red)">'+due+'</b></div><div>등록 완료<b>'+LB.filter(x=>x.status==='등록 완료').length+'</b></div></div>'+
+    '<div class="kp"><div>진행 중 상담'+(LF.br!=='전체'?' · '+esc(LF.br):'')+'<b>'+LB.filter(x=>!arch(x)).length+'</b></div><div>처리할 일<b>'+LB.filter(todo).length+'</b></div><div>보류<b>'+LB.filter(x=>x.status==='보류').length+'</b></div><div>오타 확인<b style="color:var(--red)">'+LB.filter(x=>x.hw&&!x.hw.ok).length+'</b></div><div>방문 예정<b style="color:var(--red)">'+(VIS?upB0.length:'…')+'</b></div><div>오늘까지 연락<b style="color:var(--red)">'+due+'</b></div><div>보관함 (등록·미등원)<b>'+LB.filter(arch).length+'</b></div></div>'+
     '<div class="filters"><input type="search" id="lq" placeholder="이름·학교·메모 검색" value="'+esc(LF.q)+'" style="flex:1;min-width:180px"></div>'+
     '<div class="filters">'+['전체','고읍관','옥정관'].map(b=>'<button class="chip'+(LF.br===b?' on':'')+'" data-lb="'+b+'">'+b+'</button>').join('')+'</div>'+
-    '<div class="filters">'+[['처리할 일',''],['방문 예정','v'],['미등원','v'],['전체','']].concat(STATUS.map(s=>[s,''])).map(([b,t])=>'<button class="chip'+(t?' red':'')+(LF.st===b?' on':'')+'" data-ls="'+b+'">'+b+(b==='방문 예정'?(VIS?' '+upB0.length:''):b==='미등원'?(VIS?' '+pendB.length:''):(()=>{const n=b==='전체'?LB.length:b==='처리할 일'?LB.filter(todo).length:LB.filter(x=>x.status===b).length;return n?' '+n:'';})())+'</button>').join('')+'</div>'+ body;
+    '<div class="filters">'+[['처리할 일',''],['방문 예정','v'],['등원 미확인','v'],['전체','']].concat(STATUS.filter(s=>s!=='등록 완료'&&s!=='미등원').map(s=>[s,''])).concat([['보관함','']]).map(([b,t])=>'<button class="chip'+(t?' red':'')+(LF.st===b?' on':'')+'" data-ls="'+b+'">'+b+(b==='방문 예정'?(VIS?' '+upB0.length:''):b==='등원 미확인'?(VIS?' '+pendB.length:''):(()=>{const n=b==='전체'?LB.filter(x=>!arch(x)).length:b==='보관함'?LB.filter(arch).length:b==='처리할 일'?LB.filter(todo).length:LB.filter(x=>x.status===b).length;return n?' '+n:'';})())+'</button>').join('')+'</div>'+ body;
   $('lq').oninput = e => { LF.q=e.target.value; const p=e.target.selectionStart; renderList(); $('lq').focus(); $('lq').setSelectionRange(p,p); };
   document.querySelectorAll('[data-lb]').forEach(b=>b.onclick=()=>{LF.br=b.dataset.lb;renderList();});
   document.querySelectorAll('[data-ls]').forEach(b=>b.onclick=()=>{LF.st=b.dataset.ls;renderList();});
@@ -1027,8 +1030,8 @@ const SCAN_Z = {
 const SCAN = { branch:'', status:'상담중', items:[] };
 function renderScan(){
   const P=$('pScan'); if(!SCAN.branch){ try{ SCAN.branch=localStorage.getItem('ilpum_last_br')||''; }catch(e){} }
-  P.innerHTML='<div class="scbox"><section class="card"><h2 style="margin:0 0 4px">📷 종이 상담지 사진으로 입력</h2>'+
-   '<div class="sub">예전 종이 양식 「신입생 입회 상담자료」를 찍은 사진(또는 스캔)을 올리면 칸별로 글씨를 읽어서 상담 기록을 만들어요. 여러 장을 한 번에 올려도 돼요 (한 장 = 학생 한 명).</div>'+
+  P.innerHTML='<div class="scbox"><section class="card"><h2 style="margin:0 0 4px">📷 상담지 사진 올리기</h2>'+
+   '<div class="sub">종이에 쓴 「신입생 입회 상담자료」를 찍은 사진이나 캡처 화면을 올리면 칸별로 글씨를 읽어서 상담 기록을 만들어요. 여러 장을 한 번에 올려도 돼요 (한 장 = 학생 한 명).</div>'+
    '<div class="f" style="margin-top:12px"><label class="l">지점 (필수)</label><div class="chips">'+['고읍관','옥정관'].map(b=>'<button class="chip'+(SCAN.branch===b?' on':'')+'" data-scb="'+b+'">'+b+'</button>').join('')+'</div></div>'+
    '<div class="f"><label class="l">진행 상태</label><div class="chips">'+['상담중','테스트 예정','등록 예정','등록 완료','보류'].map(b=>'<button class="chip'+(SCAN.status===b?' on':'')+'" data-scs="'+b+'">'+b+'</button>').join('')+'</div></div>'+
    '<label class="scdrop" style="margin-top:12px"><b>사진 고르기 · 찍기</b><div class="sub" style="margin-top:4px">종이를 화면에 꽉 차게, 위에서 똑바로 찍어 주세요. 표 테두리 네 귀퉁이가 다 나와야 해요.</div><input type="file" id="scIn" accept="image/*" multiple style="display:none"></label>'+
@@ -1038,7 +1041,7 @@ function renderScan(){
   $('scIn').onchange=async e=>{ const fs=[...e.target.files]; e.target.value=''; if(!fs.length) return;
     if(!SCAN.branch){ toast('지점(고읍관 / 옥정관)을 먼저 눌러 주세요'); return; }
     const L=$('scList'); const done=[];
-    const lock=document.createElement('div'); lock.className='hwlock'; lock.innerHTML='<div><b>종이 상담지 읽는 중</b><span id="scSec">0 / '+fs.length+'</span><small>한 장에 20~40초 정도 걸려요. 끝날 때까지 기다려 주세요.</small></div>'; document.body.appendChild(lock);
+    const lock=document.createElement('div'); lock.className='hwlock'; lock.innerHTML='<div><b>상담지 사진 읽는 중</b><span id="scSec">0 / '+fs.length+'</span><small>한 장에 20~40초 정도 걸려요. 끝날 때까지 기다려 주세요.</small></div>'; document.body.appendChild(lock);
     for (let i=0;i<fs.length;i++){ $('scSec').textContent=(i+1)+' / '+fs.length+'장';
       const it=document.createElement('div'); it.className='scitem'; it.innerHTML='<canvas></canvas><div class="st"><b>'+esc(fs[i].name)+'</b><br>읽는 중…</div>'; L.prepend(it);
       try { const o=await scanOne(fs[i], it.querySelector('canvas')); done.push(o); it.querySelector('.st').innerHTML='<b>'+esc(o.name)+'</b> · '+esc(o.grade||'학년 확인')+' · '+esc(o.school||'')+'<br>저장했어요. <button class="btn sm" data-open="'+o.id+'">열어서 오타 확인</button>'; it.querySelector('[data-open]').onclick=()=>{ newForm(LIST.find(x=>x.id===o.id)||o); show('form'); }; }
@@ -1204,7 +1207,7 @@ async function hwDecorate(){
   const h = CUR.hw; if (!h || !h.img) return; const P=$('pForm');
   const box=document.createElement('section'); box.className='card hwrev'+(h.ok?' ok':'');
   box.innerHTML = h.ok ? '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>✍️ 손글씨 상담지</b><span class="sub">오타 확인 완료</span><span class="sp"></span><button class="btn sm" id="hwOrig">원문 보기</button></div>'
-   : '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="color:var(--red)">'+(h.scan?'📷 종이 상담지 사진에서 자동으로 옮긴 내용이에요':'✍️ 손글씨에서 자동으로 옮긴 내용이에요')+'</b><span class="sp"></span><button class="btn sm" id="hwOrig">원문 전체 보기</button><button class="btn sm fill" id="hwOk">오타 확인 완료</button></div>'+
+   : '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="color:var(--red)">'+(h.scan?'📷 올린 상담지 사진에서 자동으로 옮긴 내용이에요':'✍️ 손글씨에서 자동으로 옮긴 내용이에요')+'</b><span class="sp"></span><button class="btn sm" id="hwOrig">원문 전체 보기</button><button class="btn sm fill" id="hwOk">오타 확인 완료</button></div>'+
      '<div class="sub" style="margin-top:6px">노란 칸 아래에 원래 쓴 글씨가 같이 보여요. 비교해서 틀린 글자만 고친 뒤 <b>오타 확인 완료</b>를 눌러 주세요. (수강료·특강은 이 화면에서 바로 고르면 돼요)</div>';
   P.prepend(box);
   $('hwOrig').onclick = async () => { const ob=$('hwOrig'), ot=ob.textContent; ob.textContent='불러오는 중…'; ob.disabled=true; let im; try { im = await hwImgLoad(h.img); } finally { ob.textContent=ot; ob.disabled=false; } if ($('hwSide')) $('hwSide').remove(); const v=document.createElement('div'); v.id='hwSide'; v.className='viewer'+(innerWidth>=1000?' side':''); if (innerWidth>=1000) document.body.classList.add('hwside'); v.innerHTML='<div class="vh"><b>손글씨 원문 · '+esc(CUR.name||'')+'</b><a class="btn sm" href="'+esc(h.url)+'" target="_blank">드라이브에서 열기</a><button class="btn sm fill">닫기</button></div><div class="vb"><div class="vimg"><img src="'+im.src+'"></div></div>'; v.querySelector('button').onclick=()=>{ v.remove(); document.body.classList.remove('hwside'); }; document.body.appendChild(v); };
