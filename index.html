@@ -1115,11 +1115,13 @@ function scanFindTable(c){
   const t=document.createElement('canvas'); t.width=w; t.height=h; const x=t.getContext('2d'); x.drawImage(c,0,0,w,h);
   const d=x.getImageData(0,0,w,h).data; const dk=new Uint8Array(w*h); for(let i=0;i<w*h;i++){ const l=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2]; dk[i]=l<212?1:0; }
   const rowN=new Array(h).fill(0); for(let y=0;y<h;y++){ let n=0; for(let xx=0;xx<w;xx++){ if(dk[y*w+xx]||(y>0&&dk[(y-1)*w+xx])||(y<h-1&&dk[(y+1)*w+xx])) n++; } rowN[y]=n; }
-  const rows=[]; for(let y=0;y<h;y++) if(rowN[y]>.62*w) rows.push(y);
-  if (rows.length<2) return null; const top=rows[0], bot=rows[rows.length-1]; if (bot-top<.4*h) return null;
+  // 얇은 줄(표선)만 인정: 두꺼운 색 띠(카톡 배경 등)는 빼기
+  const band=(arr,lim)=>{ const B=[]; arr.forEach(v=>{ const b=B[B.length-1]; if(b&&v<=b[1]+1) b[1]=v; else B.push([v,v]); }); return B.filter(b=>b[1]-b[0]<=lim); };
+  const rowsA=[]; for(let y=0;y<h;y++) if(rowN[y]>.62*w) rowsA.push(y);
+  const rows=band(rowsA,6); if (rows.length<8) return null; const top=rows[0][0], bot=rows[rows.length-1][1]; if (bot-top<.4*h) return null;
   const colN=new Array(w).fill(0); for(let xx=0;xx<w;xx++){ let n=0; for(let y=top;y<=bot;y++){ if(dk[y*w+xx]||(xx>0&&dk[y*w+xx-1])||(xx<w-1&&dk[y*w+xx+1])) n++; } colN[xx]=n; }
-  const cols=[]; for(let xx=0;xx<w;xx++) if(colN[xx]>.6*(bot-top)) cols.push(xx);
-  if (cols.length<2) return null; const lf=cols[0], rt=cols[cols.length-1]; const ar=(bot-top)/(rt-lf);
+  const colsA=[]; for(let xx=0;xx<w;xx++) if(colN[xx]>.6*(bot-top)) colsA.push(xx);
+  const cols=band(colsA,6); if (cols.length<3) return null; const lf=cols[0][0], rt=cols[cols.length-1][1]; const ar=(bot-top)/(rt-lf);
   if (rt-lf<.5*w || ar<1.1 || ar>1.7) return null;
   return [lf/s, top/s, rt/s, bot/s];
 }
